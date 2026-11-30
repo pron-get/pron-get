@@ -250,8 +250,15 @@ func main() {
 		fs.IntVar(&o.jobs, "j", 1, "parallel downloads, each on its own Tor circuit (max 8)")
 		fs.IntVar(&o.conns, "x", 4, "connections per mp4 download, each on its own Tor circuit (max 8)")
 		fs.BoolVar(&o.yes, "y", false, "don't ask for confirmation")
+		maxSize := fs.String("max-size", "", "keep the store under this size (e.g. 300G); removes the oldest packages after installing")
 		fs.Parse(args)
 		st := store.Store{Root: o.dir}
+		var capBytes int64
+		if *maxSize != "" {
+			if capBytes, err = store.ParseSize(*maxSize); err != nil {
+				break
+			}
+		}
 		ids, info, perr := upgradePlan(st, o.indexPath, o.limit)
 		if perr != nil {
 			err = perr
@@ -259,14 +266,20 @@ func main() {
 		}
 		if len(ids) == 0 {
 			fmt.Println("0 upgraded, 0 newly installed, 0 to remove and 0 not upgraded.")
-			break
-		}
-		// Ask before touching the network.
-		if !o.yes && !confirm(ids, info) {
+		} else if !o.yes && !confirm(ids, info) {
+			// Ask before touching the network.
 			fmt.Println("Abort.")
 			break
+		} else if err = withSite(ctx, &o, func(s *session) error { return installPkgs(ctx, s, ids, o) }); err != nil {
+			break
 		}
-		err = withSite(ctx, &o, func(s *session) error { return installPkgs(ctx, s, ids, o) })
+		if capBytes > 0 {
+			keep := map[string]bool{}
+			for _, id := range ids {
+				keep[id] = true
+			}
+			err = prune(st, capBytes, keep, o.yes)
+		}
 	case "add-source":
 		fs := flags(cmd, &o)
 		durationFlags(fs, &o.length)
@@ -741,6 +754,46 @@ func remove(st store.Store, names []string, yes bool) error {
 	fmt.Println("  " + strings.Join(names, " "))
 	fmt.Printf("0 upgraded, 0 newly installed, %d to remove and 0 not upgraded.\n", len(names))
 	fmt.Printf("After this operation, %s disk space will be freed.\n", humanBytes(freed))
+	if !yes {
+		fmt.Print("Do you want to continue? [y/N] ")
+		reply, _ := bufio.NewReader(os.Stdin).ReadString('\n')
+		if r := strings.ToLower(strings.TrimSpace(reply)); r != "y" && r != "yes" {
+			fmt.Println("Abort.")
+			return nil
+		}
+	}
+	for _, n := range names {
+		fmt.Printf("Removing %s ...\n", n)
+		if err := st.Remove(n); err != nil {
+			return err
+		}
+		if err := st.SetRemoved(true, n); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// prune removes the oldest packages until the store fits in max bytes.
+// Packages named in keep (just installed) are never removed. Pruned
+// packages are marked removed, so upgrade won't bring them back.
+func prune(st store.Store, max int64, keep map[string]bool, yes bool) error {
+	names, freed, total, err := st.PrunePlan(max, keep)
+	if err != nil {
+		return err
+	}
+	if len(names) == 0 {
+		fmt.Printf("Store is %s, under the %s limit.\n", humanBytes(total), humanBytes(max))
+		return nil
+	}
+	fmt.Printf("Store is %s, over the %s limit; the oldest %d packages will be REMOVED (%s):\n", humanBytes(total), humanBytes(max), len(names), humanBytes(freed))
+	for _, n := range names {
+		title := n
+		if p, err := st.Get(n); err == nil {
+			title = n + "  " + p.Title
+		}
+		fmt.Println("  " + title)
+	}
 	if !yes {
 		fmt.Print("Do you want to continue? [y/N] ")
 		reply, _ := bufio.NewReader(os.Stdin).ReadString('\n')

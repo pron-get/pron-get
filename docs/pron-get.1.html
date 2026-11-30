@@ -145,7 +145,8 @@ PRON-GET(1)                 General Commands Manual                PRON-GET(1)
               [<span class="b">-y</span>] <span class="u">package</span> | <span class="u">url</span> | <span class="u">listing-url</span> <span class="u">...</span>
      <span class="b">pron-get</span> <span class="b">remove</span> [<span class="b">-y</span>] <span class="u">package</span> <span class="u">...</span>
      <span class="b">pron-get</span> <span class="b">update</span>
-     <span class="b">pron-get</span> <span class="b">upgrade</span> [<span class="b">-q</span> <span class="u">height</span>] [<span class="b">-j</span> <span class="u">n</span>] [<span class="b">-x</span> <span class="u">n</span>] [<span class="b">-limit</span> <span class="u">n</span>] [<span class="b">-y</span>]
+     <span class="b">pron-get</span> <span class="b">upgrade</span> [<span class="b">-q</span> <span class="u">height</span>] [<span class="b">-j</span> <span class="u">n</span>] [<span class="b">-x</span> <span class="u">n</span>] [<span class="b">-limit</span> <span class="u">n</span>] [<span class="b">-max-size</span> <span class="u">size</span>]
+              [<span class="b">-y</span>]
      <span class="b">pron-get</span> <span class="b">list</span> [<span class="b">-upgradable</span>]
      <span class="b">pron-get</span> <span class="b">add-source</span> [<span class="b">-min-duration</span> <span class="u">minutes</span>] [<span class="b">-max-duration</span> <span class="u">minutes</span>]
               <span class="u">listing-url</span> | <span class="u">words</span> [<span class="b">limit=</span><span class="u">n</span>] [<span class="b">min-duration=</span><span class="u">minutes</span>]
@@ -211,7 +212,12 @@ PRON-GET(1)                 General Commands Manual                PRON-GET(1)
      <span class="b">upgrade</span>       Install every package in the index that is neither
                    installed nor removed.  The list is shown, and confirmed,
                    before any network traffic.  <span class="b">-limit</span> <span class="u">n</span> installs at most <span class="u">n</span>
-                   packages.
+                   packages.  <span class="b">-max-size</span> <span class="u">size</span> (for example <span class="b">300G</span>) keeps the
+                   install directory under that size: after installing, the
+                   oldest packages (by install time) are listed, confirmed and
+                   removed until it fits.  The packages just installed are
+                   never removed, and removed packages are not brought back by
+                   a later <span class="b">upgrade</span>.
 
      <span class="b">list</span>          List installed packages, newest first.  With <span class="b">-upgradable</span>,
                    list what <span class="b">upgrade</span> would install instead.
