@@ -200,6 +200,51 @@ func (s Store) DirSize(name string) int64 {
 	return n
 }
 
+// ParseSize reads sizes such as "300G", "1.5T", "500M" or plain bytes
+// (binary multiples: 1G = 2^30).
+func ParseSize(s string) (int64, error) {
+	t := strings.ToUpper(strings.TrimSpace(s))
+	t = strings.TrimSuffix(strings.TrimSuffix(t, "B"), "I")
+	mult := int64(1)
+	if t != "" {
+		if i := strings.IndexByte("KMGT", t[len(t)-1]); i >= 0 {
+			mult = int64(1) << (10 * (i + 1))
+			t = t[:len(t)-1]
+		}
+	}
+	var f float64
+	if _, err := fmt.Sscanf(strings.TrimSpace(t), "%g", &f); err != nil || f < 0 {
+		return 0, fmt.Errorf("invalid size %q (try 300G)", s)
+	}
+	return int64(f * float64(mult)), nil
+}
+
+// PrunePlan picks the oldest packages (by InstalledAt) to remove so the
+// store fits in max bytes. Names in keep are never picked. It returns the
+// names to remove, the bytes they free, and the store's total size now.
+func (s Store) PrunePlan(max int64, keep map[string]bool) (names []string, freed, total int64, err error) {
+	ps, err := s.List()
+	if err != nil {
+		return nil, 0, 0, err
+	}
+	sizes := make(map[string]int64, len(ps))
+	for _, p := range ps {
+		sizes[p.Name] = s.DirSize(p.Name)
+		total += sizes[p.Name]
+	}
+	left := total
+	for i := len(ps) - 1; i >= 0 && left > max; i-- { // List is newest first
+		n := ps[i].Name
+		if keep[n] {
+			continue
+		}
+		names = append(names, n)
+		left -= sizes[n]
+		freed += sizes[n]
+	}
+	return names, freed, total, nil
+}
+
 // Slug makes a short, filesystem-safe file name from a title.
 func Slug(title string) string {
 	var b strings.Builder

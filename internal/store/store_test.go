@@ -82,3 +82,38 @@ func TestRemovedMarks(t *testing.T) {
 		t.Errorf("bad name: %v", err)
 	}
 }
+
+func TestParseSize(t *testing.T) {
+	for in, want := range map[string]int64{"300G": 300 << 30, "1.5T": 3 << 39, "500m": 500 << 20, "10KiB": 10 << 10, "42": 42} {
+		if got, err := ParseSize(in); err != nil || got != want {
+			t.Errorf("ParseSize(%q) = %d, %v; want %d", in, got, err, want)
+		}
+	}
+	for _, in := range []string{"", "abc", "-5G"} {
+		if _, err := ParseSize(in); err == nil {
+			t.Errorf("ParseSize(%q) should fail", in)
+		}
+	}
+}
+
+func TestPrunePlan(t *testing.T) {
+	s := Store{Root: t.TempDir()}
+	now := time.Now()
+	for i, n := range []string{"oldest0001", "middle0001", "newest0001"} {
+		dir, _ := s.Prepare(n)
+		os.WriteFile(filepath.Join(dir, "v.mp4"), make([]byte, 100), 0o600)
+		s.Save(Package{Name: n, File: "v.mp4", InstalledAt: now.Add(time.Duration(i) * time.Hour)})
+	}
+	one := s.DirSize("oldest0001") // all three are the same size
+	names, freed, total, err := s.PrunePlan(3*one-1, nil)
+	if err != nil || total != 3*one || freed != one || len(names) != 1 || names[0] != "oldest0001" {
+		t.Fatalf("PrunePlan = %v %d %d %v", names, freed, total, err)
+	}
+	names, _, _, _ = s.PrunePlan(one, map[string]bool{"oldest0001": true})
+	if len(names) != 2 || names[0] != "middle0001" || names[1] != "newest0001" {
+		t.Fatalf("keep not honoured: %v", names)
+	}
+	if names, _, _, _ = s.PrunePlan(1<<30, nil); len(names) != 0 {
+		t.Fatalf("under cap should prune nothing: %v", names)
+	}
+}

@@ -42,6 +42,7 @@
 .Op Fl j Ar n
 .Op Fl x Ar n
 .Op Fl limit Ar n
+.Op Fl max-size Ar size
 .Op Fl y
 .Nm pron-get
 .Cm list
@@ -149,6 +150,14 @@ The list is shown, and confirmed, before any network traffic.
 installs at most
 .Ar n
 packages.
+.Fl max-size Ar size
+(for example
+.Sy 300G )
+keeps the install directory under that size: after installing, the oldest
+packages (by install time) are listed, confirmed and removed until it fits.
+The packages just installed are never removed, and removed packages are
+not brought back by a later
+.Cm upgrade .
 .It Cm list
 List installed packages, newest first.
 With

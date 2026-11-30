@@ -63,7 +63,7 @@ Read the manual without installing it: `man ./man/pron-get.1`, or
 | `install <listing-url>...` | bulk install from listings; `-search "words"` adds a search. `-limit N` per listing (default 3, newest first; 0 = all), `-j N` parallel downloads, `-x N` connections per video (default 4), `-y` skips the prompt |
 | `remove <id>...` | delete packages (`-y` skips the prompt); `upgrade` won't reinstall them |
 | `update` | fetch every source in `sources.list` into the package index |
-| `upgrade` | install everything new in the index (`-limit`, `-j`, `-x`, `-q`, `-y`) |
+| `upgrade` | install everything new in the index (`-limit`, `-j`, `-x`, `-q`, `-y`); `-max-size 300G` then removes the oldest packages until the directory fits |
 | `list` | installed packages; `-upgradable` for what `upgrade` would install |
 | `add-source <url \| search words> [limit=N] [min-duration=N] [max-duration=N]` | append to `sources.list` |
 | `edit-sources` | open `sources.list` in `$EDITOR` |

@@ -7,6 +7,10 @@
   `max-duration=`; `PRON_GET_MIN_DURATION` and `PRON_GET_MAX_DURATION` set
   defaults.
 - `add-source` accepts bare search words, without the `search` keyword.
+- `upgrade -max-size 300G` keeps the install directory under a size cap:
+  after installing, the oldest packages are listed, confirmed and removed
+  (and held back from future upgrades). Packages installed in the same run
+  are never removed.
 
 ## 0.7.6
 
