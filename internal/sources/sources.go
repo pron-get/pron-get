@@ -7,7 +7,8 @@
 //	search oil massage limit=20
 //
 // "#" starts a comment. limit=N caps how many videos are indexed from that
-// source (default 40, 0 = everything).
+// source (default 40, 0 = everything). min-duration=N and max-duration=N keep
+// only videos of that many minutes (0 = no bound).
 package sources
 
 import (
@@ -32,6 +33,23 @@ type Source struct {
 	Raw   string // the line as written, without comments
 	Path  string // listing path, e.g. /model/x/videos
 	Limit int
+	// MinDuration and MaxDuration are minutes, or Unset to use the default.
+	MinDuration int
+	MaxDuration int
+}
+
+// Unset marks a duration option the line doesn't mention.
+const Unset = -1
+
+// Duration is the source's length filter, taking def where the line is silent.
+func (s Source) Duration(def pornhub.Duration) pornhub.Duration {
+	if s.MinDuration != Unset {
+		def.Min = s.MinDuration
+	}
+	if s.MaxDuration != Unset {
+		def.Max = s.MaxDuration
+	}
+	return def
 }
 
 // DefaultPath is $XDG_CONFIG_HOME/pron-get/sources.list, or ~/.config/....
@@ -56,7 +74,7 @@ func ParseLine(line string) (Source, bool, error) {
 	if len(fields) == 0 {
 		return Source{}, false, nil
 	}
-	s := Source{Raw: strings.Join(fields, " "), Limit: DefaultLimit}
+	s := Source{Raw: strings.Join(fields, " "), Limit: DefaultLimit, MinDuration: Unset, MaxDuration: Unset}
 
 	// Trailing key=value options.
 	for len(fields) > 1 {
@@ -71,10 +89,24 @@ func ParseLine(line string) (Source, bool, error) {
 				return Source{}, false, fmt.Errorf("bad limit %q", v)
 			}
 			s.Limit = n
+		case "min-duration", "max-duration":
+			n, err := strconv.Atoi(v)
+			if err != nil || n < 0 {
+				return Source{}, false, fmt.Errorf("bad %s %q", k, v)
+			}
+			if k == "min-duration" {
+				s.MinDuration = n
+			} else {
+				s.MaxDuration = n
+			}
 		default:
 			return Source{}, false, fmt.Errorf("unknown option %q", k)
 		}
 		fields = fields[:len(fields)-1]
+	}
+
+	if s.MinDuration > 0 && s.MaxDuration > 0 && s.MinDuration > s.MaxDuration {
+		return Source{}, false, fmt.Errorf("min-duration %d is longer than max-duration %d", s.MinDuration, s.MaxDuration)
 	}
 
 	if fields[0] == "search" {
@@ -137,6 +169,19 @@ func Load(path string) ([]Source, error) {
 	return ss, nil
 }
 
+// Line builds a sources.list line from add-source arguments. Words that aren't
+// a listing URL become a search.
+func Line(args []string) string {
+	fields := strings.Fields(strings.Join(args, " "))
+	if len(fields) == 0 || fields[0] == "search" {
+		return strings.Join(fields, " ")
+	}
+	if _, ok := pornhub.ListingPath(fields[0]); ok || strings.Contains(fields[0], "://") {
+		return strings.Join(fields, " ")
+	}
+	return "search " + strings.Join(fields, " ")
+}
+
 // Add validates line and appends it to the file at path.
 func Add(path, line string) (Source, error) {
 	s, ok, err := ParseLine(line)
@@ -170,7 +215,8 @@ const Template = `#
 #
 # One source per line: a listing URL (model, pornstar, channel, user,
 # playlist, category) or "search <words>". Add limit=N to change how many
-# videos are indexed from it (default 40, 0 = all).
+# videos are indexed from it (default 40, 0 = all), min-duration=N or
+# max-duration=N to keep only videos of that many minutes.
 #
 # Then: pron-get update && pron-get upgrade
 #

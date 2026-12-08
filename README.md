@@ -65,7 +65,7 @@ Read the manual without installing it: `man ./man/pron-get.1`, or
 | `update` | fetch every source in `sources.list` into the package index |
 | `upgrade` | install everything new in the index (`-limit`, `-j`, `-x`, `-q`, `-y`) |
 | `list` | installed packages; `-upgradable` for what `upgrade` would install |
-| `add-source <url \| search words> [limit=N]` | append to `sources.list` |
+| `add-source <url \| search words> [limit=N] [min-duration=N] [max-duration=N]` | append to `sources.list` |
 | `edit-sources` | open `sources.list` in `$EDITOR` |
 | `cache search\|show\|pkgnames\|stats` | query the index offline (also runs as `pron-cache`) |
 | `torcheck` | show which Tor exit you'd be using |
@@ -84,6 +84,18 @@ search oil massage limit=20
 ```
 
 `limit=N` caps how many of the newest videos are indexed per source (default 40, `0` = all).
+
+### Filtering by length
+
+`search` and `install` take `-min-duration N` and `-max-duration N`, in minutes (`0` = no bound); `add-source` takes them too and stores them on the source line.
+
+```
+pron-get search -min-duration 20 oil massage
+pron-get install -search "oil massage" -min-duration 20 -limit 5
+pron-get add-source -min-duration 20 oil massage limit=10
+```
+
+Set `PRON_GET_MIN_DURATION` or `PRON_GET_MAX_DURATION` for a default. A flag or a source option overrides it. The filter applies to searches and listings, not to videos named directly. `-limit` counts matching videos, reading at most 20 pages to find them; `search` with words filters the one result page.
 
 ```
 $ pron-get update

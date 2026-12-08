@@ -41,7 +41,7 @@ usage: pron-get search <words...|listing-url>
        pron-get update
        pron-get upgrade
        pron-get list [-upgradable]
-       pron-get add-source <listing-url | search words> [limit=N]
+       pron-get add-source <listing-url | search words> [limit=N] [min-duration=N] [max-duration=N]
        pron-get edit-sources
        pron-get cache search|show|pkgnames|stats
        pron-get torcheck
@@ -79,6 +79,7 @@ type opts struct {
 	page    int
 	search  string
 	limit   int
+	length  pornhub.Duration
 	jobs    int
 	conns   int
 
@@ -97,6 +98,51 @@ func flags(name string, o *opts) *flag.FlagSet {
 	fs.StringVar(&o.sourcesPath, "sources", sources.DefaultPath(), "sources.list file")
 	fs.StringVar(&o.indexPath, "index", index.DefaultPath(), "package index file")
 	return fs
+}
+
+// durationFlags adds -min-duration and -max-duration.
+func durationFlags(fs *flag.FlagSet, d *pornhub.Duration) {
+	fs.IntVar(&d.Min, "min-duration", 0, "only videos at least this many minutes long (0 = no minimum; default $PRON_GET_MIN_DURATION)")
+	fs.IntVar(&d.Max, "max-duration", 0, "only videos at most this many minutes long (0 = no maximum; default $PRON_GET_MAX_DURATION)")
+}
+
+// envDuration is the default length filter from the environment, skipping the
+// bounds named in set (given as flags, which win).
+func envDuration(d pornhub.Duration, set map[string]bool) (pornhub.Duration, error) {
+	for _, b := range []struct {
+		flag, env string
+		v         *int
+	}{
+		{"min-duration", "PRON_GET_MIN_DURATION", &d.Min},
+		{"max-duration", "PRON_GET_MAX_DURATION", &d.Max},
+	} {
+		s := os.Getenv(b.env)
+		if set[b.flag] || s == "" {
+			continue
+		}
+		n, err := strconv.Atoi(s)
+		if err != nil || n < 0 {
+			return d, fmt.Errorf("bad %s %q: want a number of minutes", b.env, s)
+		}
+		*b.v = n
+	}
+	return d, d.Validate()
+}
+
+// setFlags names the flags given on the command line.
+func setFlags(fs *flag.FlagSet) map[string]bool {
+	set := map[string]bool{}
+	fs.Visit(func(f *flag.Flag) { set[f.Name] = true })
+	return set
+}
+
+// mustDuration applies the environment defaults to a parsed command.
+func mustDuration(fs *flag.FlagSet, d *pornhub.Duration) {
+	v, err := envDuration(*d, setFlags(fs))
+	if err != nil {
+		fail("E: " + err.Error())
+	}
+	*d = v
 }
 
 func main() {
@@ -119,15 +165,17 @@ func main() {
 		fs := flags(cmd, &o)
 		fs.IntVar(&o.page, "page", 1, "result page")
 		fs.IntVar(&o.limit, "limit", 100, "with a listing URL: maximum results (0 = all)")
+		durationFlags(fs, &o.length)
 		fs.Parse(args)
+		mustDuration(fs, &o.length)
 		if fs.NArg() == 0 {
 			fail("pron-get search <words...|listing-url>")
 		}
 		if l, ok := pornhub.ListingPath(fs.Arg(0)); ok && fs.NArg() == 1 {
-			err = withSite(ctx, &o, func(s *session) error { return listing(ctx, s, l, o.limit) })
+			err = withSite(ctx, &o, func(s *session) error { return listing(ctx, s, l, o.limit, o.length) })
 			break
 		}
-		err = withSite(ctx, &o, func(s *session) error { return search(ctx, s, strings.Join(fs.Args(), " "), o.page) })
+		err = withSite(ctx, &o, func(s *session) error { return search(ctx, s, strings.Join(fs.Args(), " "), o.page, o.length) })
 	case "show":
 		fs := flags(cmd, &o)
 		fs.Parse(args)
@@ -145,7 +193,9 @@ func main() {
 		fs.IntVar(&o.jobs, "j", 1, "parallel downloads, each on its own Tor circuit (max 8)")
 		fs.IntVar(&o.conns, "x", 4, "connections per mp4 download, each on its own Tor circuit (max 8)")
 		fs.BoolVar(&o.yes, "y", false, "don't ask for confirmation")
+		durationFlags(fs, &o.length)
 		fs.Parse(args)
+		mustDuration(fs, &o.length)
 		ids, listings := parseTargets(fs.Args())
 		if o.search != "" {
 			listings = append(listings, pornhub.SearchPath(o.search))
@@ -181,12 +231,17 @@ func main() {
 	case "update":
 		fs := flags(cmd, &o)
 		fs.Parse(args)
+		def, derr := envDuration(pornhub.Duration{}, nil)
+		if derr != nil {
+			err = derr
+			break
+		}
 		srcs, lerr := loadSources(o.sourcesPath)
 		if lerr != nil {
 			err = lerr
 			break
 		}
-		err = withSite(ctx, &o, func(s *session) error { return update(ctx, s, srcs, o.indexPath) })
+		err = withSite(ctx, &o, func(s *session) error { return update(ctx, s, srcs, def, o.indexPath) })
 	case "upgrade":
 		fs := flags(cmd, &o)
 		fs.IntVar(&o.quality, "q", 0, "maximum height, e.g. 720 (default: best)")
@@ -214,11 +269,20 @@ func main() {
 		err = withSite(ctx, &o, func(s *session) error { return installPkgs(ctx, s, ids, o) })
 	case "add-source":
 		fs := flags(cmd, &o)
+		durationFlags(fs, &o.length)
 		fs.Parse(args)
 		if fs.NArg() == 0 {
-			fail("pron-get add-source <listing-url | search words> [limit=N]")
+			fail("pron-get add-source <listing-url | search words> [limit=N] [min-duration=N] [max-duration=N]")
 		}
-		err = addSource(o.sourcesPath, fs.Args())
+		// Only flags are stored; the environment default applies at update.
+		words, set := fs.Args(), setFlags(fs)
+		if set["min-duration"] {
+			words = append(words, fmt.Sprintf("min-duration=%d", o.length.Min))
+		}
+		if set["max-duration"] {
+			words = append(words, fmt.Sprintf("max-duration=%d", o.length.Max))
+		}
+		err = addSource(o.sourcesPath, words)
 	case "edit-sources":
 		fs := flags(cmd, &o)
 		fs.Parse(args)
@@ -334,18 +398,18 @@ func withSite(ctx context.Context, o *opts, f func(*session) error) error {
 	})
 }
 
-func search(ctx context.Context, s *session, q string, page int) error {
+func search(ctx context.Context, s *session, q string, page int, length pornhub.Duration) error {
 	rs, err := s.site.Search(ctx, q, page)
 	if err != nil {
 		return err
 	}
 	fmt.Fprintln(os.Stderr, "Reading Package Lists... Done")
-	printResults(s, rs)
+	printResults(s, length.Filter(rs))
 	return nil
 }
 
-func listing(ctx context.Context, s *session, path string, limit int) error {
-	rs, err := s.site.List(ctx, path, limit, nil)
+func listing(ctx context.Context, s *session, path string, limit int, length pornhub.Duration) error {
+	rs, err := s.site.List(ctx, path, limit, length, nil)
 	if err != nil {
 		return err
 	}
@@ -393,7 +457,7 @@ func show(ctx context.Context, s *session, id string) error {
 
 // expand turns listings into package names, appended after ids. Installed
 // packages are skipped. titles collects what the listings said about each.
-func expand(ctx context.Context, s *session, ids, listings []string, limit int) ([]string, map[string]pornhub.Result, error) {
+func expand(ctx context.Context, s *session, ids, listings []string, limit int, length pornhub.Duration) ([]string, map[string]pornhub.Result, error) {
 	info := map[string]pornhub.Result{}
 	seen := map[string]bool{}
 	removed := s.st.Removed()
@@ -407,7 +471,7 @@ func expand(ctx context.Context, s *session, ids, listings []string, limit int) 
 	for _, l := range listings {
 		msg := "Reading package list " + l + "..."
 		fmt.Fprint(os.Stderr, msg)
-		rs, err := s.site.List(ctx, l, limit, func(page, n int) {
+		rs, err := s.site.List(ctx, l, limit, length, func(page, n int) {
 			fmt.Fprintf(os.Stderr, "\r%s page %d, %d packages", msg, page, n)
 		})
 		if err != nil {
@@ -477,7 +541,7 @@ type worker struct {
 }
 
 func install(ctx context.Context, s *session, ids, listings []string, o opts) error {
-	ids, info, err := expand(ctx, s, ids, listings, o.limit)
+	ids, info, err := expand(ctx, s, ids, listings, o.limit, o.length)
 	if err != nil {
 		return err
 	}
