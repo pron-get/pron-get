@@ -287,6 +287,20 @@ and
 .Fl max-duration Ar minutes .
 .Sy 0
 means no bound.
+Defaults can be set in
+.Pa ~/.config/pron-get/pron-get.conf
+.Po under
+.Ev XDG_CONFIG_HOME
+if set
+.Pc ,
+one
+.Ar key No = Ar value
+per line:
+.Bd -literal -offset indent
+min-duration = 20
+max-duration = 0
+.Ed
+.Pp
 The filter applies to searches and listings, not to packages named directly.
 .Fl limit
 counts matching videos, reading at most 20 pages to find them.
@@ -351,11 +365,14 @@ If set, sources.list is read from
 Editor for
 .Cm edit-sources .
 .It Ev PRON_GET_MIN_DURATION , Ev PRON_GET_MAX_DURATION
-Default length filter in minutes.
+Default length filter in minutes, overriding
+.Pa pron-get.conf .
 Flags and source options override it.
 .El
 .Sh FILES
 .Bl -tag -width Ds -compact
+.It Pa ~/.config/pron-get/pron-get.conf
+Default options.
 .It Pa ~/.config/pron-get/sources.list
 Sources for
 .Cm update ;

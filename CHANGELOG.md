@@ -4,8 +4,8 @@
 
 - `search`, `install` and `add-source` take `-min-duration` and
   `-max-duration` (minutes); sources.list takes `min-duration=` and
-  `max-duration=`; `PRON_GET_MIN_DURATION` and `PRON_GET_MAX_DURATION` set
-  defaults.
+  `max-duration=`; `pron-get.conf` (next to sources.list) or
+  `PRON_GET_MIN_DURATION` and `PRON_GET_MAX_DURATION` set defaults.
 - `add-source` accepts bare search words, without the `search` keyword.
 - `upgrade -max-size 300G` keeps the install directory under a size cap:
   after installing, the oldest packages are listed, confirmed and removed

@@ -21,6 +21,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/pron-get/pron-get/internal/config"
 	"github.com/pron-get/pron-get/internal/fetch"
 	"github.com/pron-get/pron-get/internal/index"
 	"github.com/pron-get/pron-get/internal/pornhub"
@@ -106,9 +107,19 @@ func durationFlags(fs *flag.FlagSet, d *pornhub.Duration) {
 	fs.IntVar(&d.Max, "max-duration", 0, "only videos at most this many minutes long (0 = no maximum; default $PRON_GET_MAX_DURATION)")
 }
 
-// envDuration is the default length filter from the environment, skipping the
-// bounds named in set (given as flags, which win).
-func envDuration(d pornhub.Duration, set map[string]bool) (pornhub.Duration, error) {
+// defaultDuration fills d from pron-get.conf and then the environment, skipping
+// the bounds named in set (given as flags, which win).
+func defaultDuration(d pornhub.Duration, set map[string]bool) (pornhub.Duration, error) {
+	conf, err := config.Load(config.DefaultPath())
+	if err != nil {
+		return d, err
+	}
+	if !set["min-duration"] {
+		d.Min = conf.Duration.Min
+	}
+	if !set["max-duration"] {
+		d.Max = conf.Duration.Max
+	}
 	for _, b := range []struct {
 		flag, env string
 		v         *int
@@ -136,9 +147,9 @@ func setFlags(fs *flag.FlagSet) map[string]bool {
 	return set
 }
 
-// mustDuration applies the environment defaults to a parsed command.
+// mustDuration applies the configured defaults to a parsed command.
 func mustDuration(fs *flag.FlagSet, d *pornhub.Duration) {
-	v, err := envDuration(*d, setFlags(fs))
+	v, err := defaultDuration(*d, setFlags(fs))
 	if err != nil {
 		fail("E: " + err.Error())
 	}
@@ -231,7 +242,7 @@ func main() {
 	case "update":
 		fs := flags(cmd, &o)
 		fs.Parse(args)
-		def, derr := envDuration(pornhub.Duration{}, nil)
+		def, derr := defaultDuration(pornhub.Duration{}, nil)
 		if derr != nil {
 			err = derr
 			break
@@ -287,7 +298,7 @@ func main() {
 		if fs.NArg() == 0 {
 			fail("pron-get add-source <listing-url | search words> [limit=N] [min-duration=N] [max-duration=N]")
 		}
-		// Only flags are stored; the environment default applies at update.
+		// Only flags are stored; configured defaults apply at update.
 		words, set := fs.Args(), setFlags(fs)
 		if set["min-duration"] {
 			words = append(words, fmt.Sprintf("min-duration=%d", o.length.Min))
