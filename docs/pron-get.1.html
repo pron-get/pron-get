@@ -295,10 +295,16 @@ PRON-GET(1)                 General Commands Manual                PRON-GET(1)
 
 <span class="b">LENGTH</span> <span class="b">FILTER</span>
      <span class="b">search</span>, <span class="b">install</span> and <span class="b">add-source</span> take <span class="b">-min-duration</span> <span class="u">minutes</span> and
-     <span class="b">-max-duration</span> <span class="u">minutes</span>.  <span class="b">0</span> means no bound.  The filter applies to searches
-     and listings, not to packages named directly.  <span class="b">-limit</span> counts matching
-     videos, reading at most 20 pages to find them.  A search by words filters
-     the one result page.
+     <span class="b">-max-duration</span> <span class="u">minutes</span>.  <span class="b">0</span> means no bound.  Defaults can be set in
+     <span class="u">~/.config/pron-get/pron-get.conf</span> (under XDG_CONFIG_HOME if set), one <span class="u">key</span>
+     = <span class="u">value</span> per line:
+
+           min-duration = 20
+           max-duration = 0
+
+     The filter applies to searches and listings, not to packages named
+     directly.  <span class="b">-limit</span> counts matching videos, reading at most 20 pages to
+     find them.  A search by words filters the one result page.
 
 <span class="b">SOURCES.LIST</span>
      One source per line.  A source is a listing URL or <span class="b">search</span> followed by
@@ -335,10 +341,12 @@ PRON-GET(1)                 General Commands Manual                PRON-GET(1)
      VISUAL, EDITOR   Editor for <span class="b">edit-sources</span>.
 
      PRON_GET_MIN_DURATION, PRON_GET_MAX_DURATION
-                      Default length filter in minutes.  Flags and source
-                      options override it.
+                      Default length filter in minutes, overriding
+                      <span class="u">pron-get.conf</span>.  Flags and source options override it.
 
 <span class="b">FILES</span>
+     <span class="u">~/.config/pron-get/pron-get.conf</span>
+             Default options.
      <span class="u">~/.config/pron-get/sources.list</span>
              Sources for <span class="b">update</span>; created with examples on first use.
      <span class="u">~/Library/Caches/pron-get/index.json</span>

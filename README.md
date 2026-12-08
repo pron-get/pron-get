@@ -95,7 +95,14 @@ pron-get install -search "oil massage" -min-duration 20 -limit 5
 pron-get add-source -min-duration 20 oil massage limit=10
 ```
 
-Set `PRON_GET_MIN_DURATION` or `PRON_GET_MAX_DURATION` for a default. A flag or a source option overrides it. The filter applies to searches and listings, not to videos named directly. `-limit` counts matching videos, reading at most 20 pages to find them; `search` with words filters the one result page.
+For a default, add it to `~/.config/pron-get/pron-get.conf`:
+
+```
+min-duration = 20
+max-duration = 0
+```
+
+`PRON_GET_MIN_DURATION` and `PRON_GET_MAX_DURATION` override the file. A flag or a source option overrides both. The filter applies to searches and listings, not to videos named directly. `-limit` counts matching videos, reading at most 20 pages to find them; `search` with words filters the one result page.
 
 ```
 $ pron-get update
