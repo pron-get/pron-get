@@ -105,11 +105,11 @@ func TestListFollowsProfileRedirects(t *testing.T) {
 	c := &Client{HTTP: srv.Client(), Base: srv.URL}
 	ctx := context.Background()
 
-	rs, err := c.List(ctx, "/users/m/videos", 3, nil)
+	rs, err := c.List(ctx, "/users/m/videos", 3, Duration{}, nil)
 	if err != nil || len(rs) != 3 || rs[0].ID != "vid000000" {
 		t.Fatalf("user→model: %+v, %v (want the model's own videos)", rs, err)
 	}
-	if _, err := c.List(ctx, "/pornstar/nobody/videos", 0, nil); err == nil || !strings.Contains(err.Error(), "not found") {
+	if _, err := c.List(ctx, "/pornstar/nobody/videos", 0, Duration{}, nil); err == nil || !strings.Contains(err.Error(), "not found") {
 		t.Fatalf("missing pornstar: %v", err)
 	}
 	if _, ok := profileVideos("/model/m/about"); ok {
@@ -123,20 +123,20 @@ func TestList(t *testing.T) {
 	c := &Client{HTTP: srv.Client(), Base: srv.URL}
 	ctx := context.Background()
 
-	rs, err := c.List(ctx, "/model/m/videos", 0, nil)
+	rs, err := c.List(ctx, "/model/m/videos", 0, Duration{}, nil)
 	if err != nil || len(rs) != 30 || rs[29].ID != "vid000029" {
 		t.Fatalf("all pages: %d results, %v", len(rs), err)
 	}
 	var pages []int
-	rs, err = c.List(ctx, "/model/m/videos", 15, func(p, n int) { pages = append(pages, p) })
+	rs, err = c.List(ctx, "/model/m/videos", 15, Duration{}, func(p, n int) { pages = append(pages, p) })
 	if err != nil || len(rs) != 15 || len(pages) != 2 {
 		t.Fatalf("limit 15: %d results over pages %v, %v", len(rs), pages, err)
 	}
-	rs, err = c.List(ctx, "/playlist/77", 0, nil)
+	rs, err = c.List(ctx, "/playlist/77", 0, Duration{}, nil)
 	if err != nil || len(rs) != 100 || rs[99].ID != "vid000099" {
 		t.Fatalf("playlist: %d results, %v", len(rs), err)
 	}
-	if _, err := c.List(ctx, "/model/nobody/videos", 0, nil); err == nil || !strings.Contains(err.Error(), "not found") {
+	if _, err := c.List(ctx, "/model/nobody/videos", 0, Duration{}, nil); err == nil || !strings.Contains(err.Error(), "not found") {
 		t.Fatalf("missing listing: %v", err)
 	}
 }
@@ -164,7 +164,7 @@ func TestPageStall(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 
-	rs, err := c.List(ctx, "/model/m/videos", 5, nil)
+	rs, err := c.List(ctx, "/model/m/videos", 5, Duration{}, nil)
 	if err != nil || len(rs) != 5 {
 		t.Fatalf("%d results, %v (want 5 after a retry)", len(rs), err)
 	}

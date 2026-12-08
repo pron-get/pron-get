@@ -30,7 +30,7 @@ func loadSources(path string) ([]sources.Source, error) {
 }
 
 // update fetches every source and rebuilds the package index.
-func update(ctx context.Context, s *session, srcs []sources.Source, ixPath string) error {
+func update(ctx context.Context, s *session, srcs []sources.Source, def pornhub.Duration, ixPath string) error {
 	old, err := index.Load(ixPath)
 	if err != nil {
 		return err
@@ -47,7 +47,7 @@ func update(ctx context.Context, s *session, srcs []sources.Source, ixPath strin
 		// Each source on its own circuit, so the site can't tie your
 		// sources together by exit IP.
 		s.tor.NewCircuit()
-		rs, err := s.site.List(ctx, src.Path, src.Limit, nil)
+		rs, err := s.site.List(ctx, src.Path, src.Limit, src.Duration(def), nil)
 		if ctx.Err() != nil {
 			return ctx.Err()
 		}
@@ -130,7 +130,7 @@ func upgradePlan(st store.Store, ixPath string, limit int) ([]string, map[string
 }
 
 func addSource(path string, args []string) error {
-	src, err := sources.Add(path, strings.Join(args, " "))
+	src, err := sources.Add(path, sources.Line(args))
 	if err != nil {
 		return err
 	}

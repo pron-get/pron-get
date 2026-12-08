@@ -26,6 +26,8 @@
 .Op Fl x Ar n
 .Op Fl limit Ar n
 .Op Fl search Ar words
+.Op Fl min-duration Ar minutes
+.Op Fl max-duration Ar minutes
 .Op Fl y
 .Ar package | url | listing-url ...
 .Nm pron-get
@@ -46,8 +48,12 @@
 .Op Fl upgradable
 .Nm pron-get
 .Cm add-source
-.Ar listing-url | Cm search Ar words
+.Op Fl min-duration Ar minutes
+.Op Fl max-duration Ar minutes
+.Ar listing-url | words
 .Op Cm limit= Ns Ar n
+.Op Cm min-duration= Ns Ar minutes
+.Op Cm max-duration= Ns Ar minutes
 .Nm pron-get
 .Cm edit-sources
 .Nm pron-get
@@ -261,6 +267,21 @@ uses a single connection.
 .It Fl y
 Assume yes; do not prompt.
 .El
+.Sh LENGTH FILTER
+.Cm search ,
+.Cm install
+and
+.Cm add-source
+take
+.Fl min-duration Ar minutes
+and
+.Fl max-duration Ar minutes .
+.Sy 0
+means no bound.
+The filter applies to searches and listings, not to packages named directly.
+.Fl limit
+counts matching videos, reading at most 20 pages to find them.
+A search by words filters the one result page.
 .Sh SOURCES.LIST
 One source per line.
 A source is a listing URL or
@@ -271,6 +292,11 @@ A trailing
 sets how many of the newest videos are indexed from it (default 40,
 .Sy 0
 for all).
+.Cm min-duration= Ns Ar n
+and
+.Cm max-duration= Ns Ar n
+keep only videos of that many minutes
+.Pq Sy 0 No for no bound .
 .Sy #
 starts a comment.
 .Bd -literal -offset indent
@@ -315,6 +341,9 @@ If set, sources.list is read from
 .It Ev VISUAL , Ev EDITOR
 Editor for
 .Cm edit-sources .
+.It Ev PRON_GET_MIN_DURATION , Ev PRON_GET_MAX_DURATION
+Default length filter in minutes.
+Flags and source options override it.
 .El
 .Sh FILES
 .Bl -tag -width Ds -compact

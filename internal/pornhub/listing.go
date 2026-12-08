@@ -68,23 +68,31 @@ var (
 )
 
 // List collects results from a listing path, following pages until limit
-// results (0 = everything) or the end. onPage, if set, is called after each
+// results (0 = everything) or the end. Only results matching length count
+// towards limit; with a length filter and a limit, at most maxFilterPages
+// pages are read. onPage, if set, is called after each
 // page with the running total.
-func (c *Client) List(ctx context.Context, path string, limit int, onPage func(page, total int)) ([]Result, error) {
+func (c *Client) List(ctx context.Context, path string, limit int, length Duration, onPage func(page, total int)) ([]Result, error) {
 	var out []Result
 	seen := map[string]bool{}
 	add := func(rs []Result) int {
 		n := 0
 		for _, r := range rs {
-			if !seen[r.ID] && (limit == 0 || len(out) < limit) {
-				seen[r.ID] = true
+			if seen[r.ID] {
+				continue
+			}
+			// Count filtered results too: a page without a match is not
+			// the end of the listing.
+			seen[r.ID] = true
+			n++
+			if length.Match(r) && (limit == 0 || len(out) < limit) {
 				out = append(out, r)
-				n++
 			}
 		}
 		return n
 	}
 	full := func() bool { return limit > 0 && len(out) >= limit }
+	capped := func(page int) bool { return length.Active() && limit > 0 && page > maxFilterPages }
 
 	first, final, err := c.getPage(ctx, c.base()+path)
 	if errors.Is(err, ErrNotFound) {
@@ -128,7 +136,7 @@ func (c *Client) List(ctx context.Context, path string, limit int, onPage func(p
 	}
 
 	body := first
-	for page := 2; !full() && moreRe.MatchString(body); page++ {
+	for page := 2; !full() && !capped(page) && moreRe.MatchString(body); page++ {
 		body, _, err = c.getPage(ctx, c.base()+withPage(path, page))
 		if errors.Is(err, ErrNotFound) {
 			break // ran past the last page
@@ -145,6 +153,10 @@ func (c *Client) List(ctx context.Context, path string, limit int, onPage func(p
 	}
 	return out, nil
 }
+
+// maxFilterPages stops a filter that rarely matches from walking a huge
+// search to its end.
+const maxFilterPages = 20
 
 // playlistRest loads the pages a playlist fetches with JavaScript: the first
 // page shows 36 items, then /playlist/viewChunked serves 40 per page.

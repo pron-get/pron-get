@@ -5,6 +5,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/pron-get/pron-get/internal/pornhub"
 )
 
 func TestParse(t *testing.T) {
@@ -23,9 +25,9 @@ https://www.pornhub.com/model/x colour=red
 		t.Fatalf("got %d sources: %+v", len(ss), ss)
 	}
 	want := []Source{
-		{Line: 2, Raw: "https://www.pornhub.com/model/example-model", Path: "/model/example-model/videos", Limit: DefaultLimit},
-		{Line: 4, Raw: "https://www.pornhub.com/playlist/123456789 limit=100", Path: "/playlist/123456789", Limit: 100},
-		{Line: 5, Raw: "search oil massage limit=0", Path: "/video/search?search=oil+massage", Limit: 0},
+		{Line: 2, Raw: "https://www.pornhub.com/model/example-model", Path: "/model/example-model/videos", Limit: DefaultLimit, MinDuration: Unset, MaxDuration: Unset},
+		{Line: 4, Raw: "https://www.pornhub.com/playlist/123456789 limit=100", Path: "/playlist/123456789", Limit: 100, MinDuration: Unset, MaxDuration: Unset},
+		{Line: 5, Raw: "search oil massage limit=0", Path: "/video/search?search=oil+massage", Limit: 0, MinDuration: Unset, MaxDuration: Unset},
 	}
 	for i := range want {
 		if ss[i] != want[i] {
@@ -67,5 +69,39 @@ func TestLoadCreatesTemplateAndAdd(t *testing.T) {
 	ss, err = Load(path)
 	if err != nil || len(ss) != 1 || ss[0].Path != "/model/x/videos" {
 		t.Fatalf("after Add: %+v %v", ss, err)
+	}
+}
+
+func TestDurationOptions(t *testing.T) {
+	s, _, err := ParseLine("search oil massage limit=10 min-duration=20 max-duration=0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := s.Duration(pornhub.Duration{Min: 5, Max: 30})
+	if want := (pornhub.Duration{Min: 20}); got != want {
+		t.Errorf("Duration = %+v, want %+v", got, want)
+	}
+	for _, bad := range []string{
+		"search x min-duration=-1",
+		"search x max-duration=long",
+		"search x min-duration=30 max-duration=10",
+	} {
+		if _, _, err := ParseLine(bad); err == nil {
+			t.Errorf("%q: expected an error", bad)
+		}
+	}
+}
+
+func TestLine(t *testing.T) {
+	for in, want := range map[string]string{
+		"oil massage limit=10":                  "search oil massage limit=10",
+		"search oil massage":                    "search oil massage",
+		"https://www.pornhub.com/model/x":       "https://www.pornhub.com/model/x",
+		"/model/x min-duration=20":              "/model/x min-duration=20",
+		"https://evil.example/model/x limit=10": "https://evil.example/model/x limit=10",
+	} {
+		if got := Line(strings.Fields(in)); got != want {
+			t.Errorf("Line(%q) = %q, want %q", in, got, want)
+		}
 	}
 }

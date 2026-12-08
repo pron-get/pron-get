@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+- `search`, `install` and `add-source` take `-min-duration` and
+  `-max-duration` (minutes); sources.list takes `min-duration=` and
+  `max-duration=`; `PRON_GET_MIN_DURATION` and `PRON_GET_MAX_DURATION` set
+  defaults.
+- `add-source` accepts bare search words, without the `search` keyword.
+
 ## 0.7.6
 
 - Page, playlist and Tor-check requests that stop receiving data for

@@ -141,12 +141,15 @@ PRON-GET(1)                 General Commands Manual                PRON-GET(1)
      <span class="b">pron-get</span> <span class="b">search</span> [<span class="b">-page</span> <span class="u">n</span>] <span class="u">words</span> <span class="u">...</span> | <span class="u">listing-url</span>
      <span class="b">pron-get</span> <span class="b">show</span> <span class="u">package</span> | <span class="u">url</span>
      <span class="b">pron-get</span> <span class="b">install</span> [<span class="b">-q</span> <span class="u">height</span>] [<span class="b">-hls</span>] [<span class="b">-j</span> <span class="u">n</span>] [<span class="b">-x</span> <span class="u">n</span>] [<span class="b">-limit</span> <span class="u">n</span>]
-              [<span class="b">-search</span> <span class="u">words</span>] [<span class="b">-y</span>] <span class="u">package</span> | <span class="u">url</span> | <span class="u">listing-url</span> <span class="u">...</span>
+              [<span class="b">-search</span> <span class="u">words</span>] [<span class="b">-min-duration</span> <span class="u">minutes</span>] [<span class="b">-max-duration</span> <span class="u">minutes</span>]
+              [<span class="b">-y</span>] <span class="u">package</span> | <span class="u">url</span> | <span class="u">listing-url</span> <span class="u">...</span>
      <span class="b">pron-get</span> <span class="b">remove</span> [<span class="b">-y</span>] <span class="u">package</span> <span class="u">...</span>
      <span class="b">pron-get</span> <span class="b">update</span>
      <span class="b">pron-get</span> <span class="b">upgrade</span> [<span class="b">-q</span> <span class="u">height</span>] [<span class="b">-j</span> <span class="u">n</span>] [<span class="b">-x</span> <span class="u">n</span>] [<span class="b">-limit</span> <span class="u">n</span>] [<span class="b">-y</span>]
      <span class="b">pron-get</span> <span class="b">list</span> [<span class="b">-upgradable</span>]
-     <span class="b">pron-get</span> <span class="b">add-source</span> <span class="u">listing-url</span> | <span class="b">search</span> <span class="u">words</span> [<span class="b">limit=</span><span class="u">n</span>]
+     <span class="b">pron-get</span> <span class="b">add-source</span> [<span class="b">-min-duration</span> <span class="u">minutes</span>] [<span class="b">-max-duration</span> <span class="u">minutes</span>]
+              <span class="u">listing-url</span> | <span class="u">words</span> [<span class="b">limit=</span><span class="u">n</span>] [<span class="b">min-duration=</span><span class="u">minutes</span>]
+              [<span class="b">max-duration=</span><span class="u">minutes</span>]
      <span class="b">pron-get</span> <span class="b">edit-sources</span>
      <span class="b">pron-get</span> <span class="b">torcheck</span>
      <span class="b">pron-get</span> <span class="b">moo</span>
@@ -284,10 +287,18 @@ PRON-GET(1)                 General Commands Manual                PRON-GET(1)
 
      <span class="b">-y</span>             Assume yes; do not prompt.
 
+<span class="b">LENGTH</span> <span class="b">FILTER</span>
+     <span class="b">search</span>, <span class="b">install</span> and <span class="b">add-source</span> take <span class="b">-min-duration</span> <span class="u">minutes</span> and
+     <span class="b">-max-duration</span> <span class="u">minutes</span>.  <span class="b">0</span> means no bound.  The filter applies to searches
+     and listings, not to packages named directly.  <span class="b">-limit</span> counts matching
+     videos, reading at most 20 pages to find them.  A search by words filters
+     the one result page.
+
 <span class="b">SOURCES.LIST</span>
      One source per line.  A source is a listing URL or <span class="b">search</span> followed by
      words.  A trailing <span class="b">limit=</span><span class="u">n</span> sets how many of the newest videos are indexed
-     from it (default 40, <span class="b">0</span> for all).  <span class="b">#</span> starts a comment.
+     from it (default 40, <span class="b">0</span> for all).  <span class="b">min-duration=</span><span class="u">n</span> and <span class="b">max-duration=</span><span class="u">n</span> keep
+     only videos of that many minutes (<span class="b">0</span> for no bound).  <span class="b">#</span> starts a comment.
 
            https://www.pornhub.com/model/example-model
            https://www.pornhub.com/playlist/123456789 limit=100
@@ -316,6 +327,10 @@ PRON-GET(1)                 General Commands Manual                PRON-GET(1)
                       <span class="u">$XDG</span><span class="b">_</span><span class="u">CONFIG</span><span class="b">_</span><span class="u">HOME/pron-get/</span>.
 
      VISUAL, EDITOR   Editor for <span class="b">edit-sources</span>.
+
+     PRON_GET_MIN_DURATION, PRON_GET_MAX_DURATION
+                      Default length filter in minutes.  Flags and source
+                      options override it.
 
 <span class="b">FILES</span>
      <span class="u">~/.config/pron-get/sources.list</span>
